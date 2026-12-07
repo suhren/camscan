@@ -51,20 +51,34 @@ class Tooltip:
         self.widget.bind("<Enter>", self._enter)
         self.widget.bind("<Leave>", self._leave)
 
-        # If the triggering widget has children, each of them might be able to
-        # trigger the <Enter> and <Leave> events. This has to be handled later.
-        self.widget_children = self.widget.winfo_children()
-
-        # Some widgets, like the CTk.CheckBox, has child elements like a canvas
-        # that are not bound to the leave event. For this code to work, this has
-        # to be added.
-        for child in self.widget_children:
+        # Some widgets, like the CTk.CheckBox, have child elements like a canvas
+        # that also receive <Enter>/<Leave> events. Bind those too so moving
+        # between a widget and its children does not flicker the tooltip.
+        for child in self.widget.winfo_children():
+            child.bind("<Enter>", self._enter, add="+")
             child.bind("<Leave>", self._leave, add="+")
 
         # Variable keeping track of if the tooltip is currently showing
         self.showing: bool = False
         # Reference to the created tooltip window
         self.window: ctk.CTkToplevel | None = None
+        # Reference to the periodic visibility check job
+        self._check_job: str | None = None
+
+    def _is_pointer_over_widget(self) -> bool:
+        """
+        Check if the pointer is currently over the widget or any of its
+        descendants. Walks up the widget hierarchy dynamically instead of
+        using a cached children list, so it stays correct even if the widget
+        structure changes after init.
+        """
+        x, y = self.widget.winfo_pointerxy()
+        w = self.widget.winfo_containing(x, y)
+        while w is not None:
+            if w == self.widget:
+                return True
+            w = w.master
+        return False
 
     def _enter(self, _: t.Any) -> None:
         """
@@ -85,13 +99,8 @@ class Tooltip:
 
         def _enter_delayed() -> None:
             # We only want to show the tooltip if it is not already showing
-            if not self.showing:
-                # After the delay, we can no longer be sure that the cursor is
-                # hovering over the widget or one of its children. Check this.
-                x, y = self.widget.winfo_pointerxy()
-                widget_under_mouse = self.widget.winfo_containing(x, y)
-                if widget_under_mouse in self.widget_children:
-                    self.show()
+            if not self.showing and self._is_pointer_over_widget():
+                self.show()
 
         self.widget.after(ms=self.display_delay_ms, func=_enter_delayed)
 
@@ -104,21 +113,36 @@ class Tooltip:
         if not self.window:
             return
 
-        # Get the cursor position and check what widget is under the mouse
-        x, y = self.widget.winfo_pointerxy()
-        widget_under_mouse = self.widget.winfo_containing(x, y)
-
-        # If the widget under the mouse is one of the original widget's children
-        # we can consider that we are still hovering over the widget. If so,
-        # keep the tooltip window open and return. An example of this is a
-        # CTkButton that is made up of a canvas with a central label. When the
-        # cursor moves from the label onto the canvas, a <Leave> event will be
-        # generated, even though we want to keep the tooltip open.
-        if widget_under_mouse in self.widget_children:
+        # If the pointer is still over the widget or one of its descendants
+        # (e.g. moving from a button's label to its canvas), keep the tooltip.
+        if self._is_pointer_over_widget():
             return
 
         # Otherwise, the cursor has left the widget and we hide the tooltip
         self.hide()
+
+    def _start_visibility_check(self) -> None:
+        """
+        Start a periodic check that hides the tooltip if the pointer is no
+        longer over the widget. This handles cases where <Leave> does not
+        fire — e.g. when the window is moved under a stationary cursor, or
+        when child widgets are re-packed and change position.
+        """
+        self._cancel_visibility_check()
+
+        def _check() -> None:
+            if self.window is not None and not self._is_pointer_over_widget():
+                self.hide()
+            if self.window is not None:
+                self._check_job = self.widget.after(200, _check)
+
+        self._check_job = self.widget.after(200, _check)
+
+    def _cancel_visibility_check(self) -> None:
+        """Cancel the periodic visibility check if it is running."""
+        if self._check_job is not None:
+            self.widget.after_cancel(self._check_job)
+            self._check_job = None
 
     def show(self) -> None:
         """
@@ -193,10 +217,15 @@ class Tooltip:
         # Update the reference variable that keeps track of the tooltip window
         self.window = window
 
+        # Start periodic check to hide the tooltip if the pointer moves away
+        # without a <Leave> event firing (e.g. window moved under cursor)
+        self._start_visibility_check()
+
     def hide(self) -> None:
         """
         Hide the tooltip window.
         """
+        self._cancel_visibility_check()
         # Destroy the actual CTkToplevel object to remove the window
         if self.window is not None:
             self.window.destroy()
