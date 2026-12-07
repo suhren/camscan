@@ -76,8 +76,8 @@ class CamScanApp(ctk.CTk):
         self.grid_columnconfigure(1, weight=1)
         self.grid_rowconfigure(0, weight=1)
 
-        # Configure the left sidebar
-        self.left_sidebar_frame = ctk.CTkFrame(self, width=140, corner_radius=0)
+        # Configure the left sidebar (scrollable so all controls are reachable)
+        self.left_sidebar_frame = ctk.CTkScrollableFrame(self, width=200, corner_radius=0)
 
         # Add a label to the top of the sidebar
         self.left_sidebar_title_label = ctk.CTkLabel(
@@ -383,7 +383,83 @@ class CamScanApp(ctk.CTk):
         # Hotkeys
         self.bind(sequence=config.CAPTURE_KEYBIND, func=lambda _: self.capture_image())
 
+        # Bind mouse wheel scrolling to the left sidebar and all its children
+        self._bind_scroll_to_widget(self.left_sidebar_frame)
+
+        # Bind mouse wheel scrolling to the captures list on the right
+        self._bind_scroll_to_widget(self.scrollable_frame)
+
+        # Hide scrollbars when all content fits without scrolling
+        # NOTE: _parent_canvas and _scrollbar are private attributes of
+        # CTkScrollableFrame. This works with customtkinter 6.0.0 (pinned in
+        # uv.lock) but may need revisiting if customtkinter is upgraded.
+        for frame in (self.left_sidebar_frame, self.scrollable_frame):
+            frame._parent_canvas.bind(
+                "<Configure>", lambda _, f=frame: self._update_scrollbar_visibility(f)
+            )
+            self._update_scrollbar_visibility(frame)
+
         self.show_frame()
+
+    def _update_scrollbar_visibility(self, frame: ctk.CTkScrollableFrame) -> None:
+        """Show a scrollable frame's scrollbar only when content overflows the visible area."""
+        canvas = frame._parent_canvas
+        scrollbar = frame._scrollbar
+        canvas.update_idletasks()
+        bbox = canvas.bbox("all")
+        if bbox is None:
+            scrollbar.grid_remove()
+            return
+        content_height = bbox[3] - bbox[1]
+        visible_height = canvas.winfo_height()
+        if content_height <= visible_height:
+            scrollbar.grid_remove()
+        else:
+            scrollbar.grid()
+
+    def _bind_scroll_to_widget(
+        self, widget: t.Any, scrollable_frame: ctk.CTkScrollableFrame | None = None
+    ) -> None:
+        """
+        Recursively bind mouse wheel scrolling to a widget and all its children.
+
+        CTkScrollableFrame registers its own mouse wheel handler via bind_all,
+        but in practice the scroll wheel does not respond when hovering over
+        child widgets (buttons, labels, etc.). Binding the event directly on
+        each child ensures scrolling works regardless of which widget is
+        under the cursor.
+
+        :param widget: The widget to bind scrolling to (recursively for children)
+        :param scrollable_frame: The CTkScrollableFrame to scroll. If None, uses
+            the widget itself if it is a CTkScrollableFrame, otherwise the left sidebar.
+        """
+        if scrollable_frame is None:
+            if isinstance(widget, ctk.CTkScrollableFrame):
+                scrollable_frame = widget
+            else:
+                scrollable_frame = self.left_sidebar_frame
+
+        canvas = scrollable_frame._parent_canvas
+
+        # Windows/macOS use <MouseWheel>, Linux uses <Button-4>/<Button-5>
+        def _on_scroll(event: t.Any) -> None:
+            # Only scroll if content actually overflows the visible area
+            bbox = canvas.bbox("all")
+            if bbox is None or (bbox[3] - bbox[1]) <= canvas.winfo_height():
+                return
+            if event.num == 4:  # Linux scroll up
+                delta = -1
+            elif event.num == 5:  # Linux scroll down
+                delta = 1
+            else:  # Windows/macOS
+                delta = int(-1 * (event.delta / 120))
+            canvas.yview_scroll(delta, "units")
+
+        widget.bind("<MouseWheel>", _on_scroll)
+        widget.bind("<Button-4>", _on_scroll)
+        widget.bind("<Button-5>", _on_scroll)
+        for child in widget.winfo_children():
+            self._bind_scroll_to_widget(child, scrollable_frame)
 
     def capture(self) -> ModelResult | None:
         """
@@ -613,6 +689,11 @@ class CamScanApp(ctk.CTk):
         self.apply_postprocessing(entries=new_entries)
         self.entries += new_entries
 
+        # Bind scroll wheel to the new entries and update scrollbar visibility
+        for entry in new_entries:
+            self._bind_scroll_to_widget(entry, self.scrollable_frame)
+        self._update_scrollbar_visibility(self.scrollable_frame)
+
         # Update the scrollable frame with the entries and move it to the bottom
         self.scrollable_frame.update()
         self.scrollable_frame._parent_canvas.yview_moveto(1.0)
@@ -701,6 +782,9 @@ class CamScanApp(ctk.CTk):
 
         # Uncheck the checkbox for selecting all entries
         self.select_all_captures_check_box.deselect()
+
+        # Update scrollbar visibility after deletion
+        self._update_scrollbar_visibility(self.scrollable_frame)
 
     def export_merged_captures(self) -> None:
         """
@@ -901,6 +985,8 @@ class CamScanApp(ctk.CTk):
             self.load_folder_button.pack(
                 **config.LEFT_MENU_PACK_KWARGS, before=self.capture_image_label
             )
+
+        self._update_scrollbar_visibility(self.left_sidebar_frame)
 
     def load_image_event(self) -> None:
         """
