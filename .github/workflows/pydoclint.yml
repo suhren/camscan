@@ -6,8 +6,8 @@ permissions:
   contents: read
 
 jobs:
-  uv-example:
-    name: python
+  pydoclint:
+    name: pydoclint
     runs-on: ubuntu-latest
 
     steps:

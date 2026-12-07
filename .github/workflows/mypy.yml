@@ -6,8 +6,8 @@ permissions:
   contents: read
 
 jobs:
-  uv-example:
-    name: python
+  mypy:
+    name: mypy type check
     runs-on: ubuntu-latest
 
     steps:

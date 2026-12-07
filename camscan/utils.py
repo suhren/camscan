@@ -1,12 +1,15 @@
 import datetime
 import math
+import typing as t
 
-import customtkinter as ctk
 import cv2
 import numpy as np
 from PIL import Image as PIL_Image
 
 from camscan import types
+
+if t.TYPE_CHECKING:
+    import customtkinter as ctk
 
 
 def get_timestamp_str() -> str:
@@ -69,6 +72,8 @@ def opencv_to_ctk_image(
     :param height: Optional height to scale the image to
     :return: The image converted to a CTkImage
     """
+    import customtkinter as ctk  # Lazy import: tkinter is not available in CI
+
     pil_image = opencv_to_pil_image(image=image, width=width, height=height)
     return ctk.CTkImage(
         pil_image,

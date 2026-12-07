@@ -6,12 +6,15 @@ permissions:
   contents: read
 
 jobs:
-  uv-example:
-    name: python
+  tests:
+    name: tests
     runs-on: ubuntu-latest
 
     steps:
       - uses: actions/checkout@v7
+
+      - name: Install tkinter and xvfb
+        run: sudo apt-get update && sudo apt-get install -y python3-tk xvfb
 
       - name: Install uv
         uses: astral-sh/setup-uv@08807647e7069bb48b6ef5acd8ec9567f424441b # v8.1.0
@@ -19,6 +22,10 @@ jobs:
       - name: Install the project
         run: uv sync --locked --no-dev --group test
 
-      - name: Test with pytest
+      - name: Run unit tests
         run: |
           uv run -m pytest -m "not integration"
+
+      - name: Run app startup smoke test under virtual display
+        run: |
+          xvfb-run -a uv run -m pytest -m integration
