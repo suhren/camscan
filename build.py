@@ -24,7 +24,11 @@ def build() -> None:
         "camscan/app.py",
         "--onefile",
         "--name",
-        f"{__app_name__}-{PLATFORM}-{__version__}",
+        # Put the platform at the end so the filename does not end in
+        # ".<digit>". File managers (e.g. Dolphin) match "*.<1-9>" as man
+        # pages via shared-mime-info, which would misclassify e.g.
+        # "camscan-linux-0.3.1".
+        f"{__app_name__}-{__version__}-{PLATFORM}",
         "--hidden-import",
         "PIL",
         "--hidden-import",
