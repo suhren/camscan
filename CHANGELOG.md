@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Tooltips now reliably hide when the pointer moves away, even when no `<Leave>` event fires (e.g. window moved under cursor)
 - CI unit tests no longer fail due to missing tkinter; customtkinter import is now lazy in `utils.py`
 - Built executables no longer misidentified as man pages by file managers when the version ends in `.1`-`.9`; build output renamed to `camscan-<version>-<platform>` (e.g. `camscan-0.3.1-linux`)
+- Fixed `NameError: name 'ctk' is not defined` when running the built executable; added `from __future__ import annotations` so the `TYPE_CHECKING` import in `utils.py` is not evaluated at runtime
 
 ### Added
 
