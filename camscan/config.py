@@ -124,6 +124,9 @@ TOOLTIPS = {
     "camera_driver_settings": (
         "Open camera driver settings dialog (determined by the selected camera)"
     ),
+    "model_selection": "Select the document detection algorithm to use",
+    "configure_model": "Open a dialog to configure the parameters of the selected model",
+    "debug_mode": "Show intermediate processing steps and timing breakdown for each model step",
     "postprocessing": "Set the postprocessing effect applied to the captured images",
     "system_appearance": "Set the user interface appearance of the application",
     "system_ui_scaling": "Set the user interface scale of the application",
@@ -135,7 +138,9 @@ TOOLTIPS = {
         f"Capture an image and save to the captures pane (key bind {CAPTURE_KEYBIND})"
     ),
     "export_separate": "Export captures as separate files in a directory",
+    "export_separate_file_type": "Set the image file format for separate file exports",
     "export_merged": "Export captures as a single merged file",
+    "export_merged_file_type": "Set the file format for merged file exports",
     # Input source mode
     "input_source_mode": "Select input source: Camera for live feed, File for single image, Folder for batch",
     "load_image": "Load an image file to process with document detection",

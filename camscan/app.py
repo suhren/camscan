@@ -327,6 +327,18 @@ class CamScanApp(ctk.CTk):
             text=config.TOOLTIPS["camera_configuration"],
         )
         Tooltip(
+            widget=self.model_option_menu,
+            text=config.TOOLTIPS["model_selection"],
+        )
+        Tooltip(
+            widget=self.configure_model_button,
+            text=config.TOOLTIPS["configure_model"],
+        )
+        Tooltip(
+            widget=self.debug_mode_check_box,
+            text=config.TOOLTIPS["debug_mode"],
+        )
+        Tooltip(
             widget=self.postprocessing_option_menu,
             text=config.TOOLTIPS["postprocessing"],
         )
@@ -363,8 +375,16 @@ class CamScanApp(ctk.CTk):
             text=config.TOOLTIPS["capture"],
         )
         Tooltip(
+            widget=self.export_separate_captures_option_menu,
+            text=config.TOOLTIPS["export_separate_file_type"],
+        )
+        Tooltip(
             widget=self.export_separate_captures_button,
             text=config.TOOLTIPS["export_separate"],
+        )
+        Tooltip(
+            widget=self.export_merged_captures_option_menu,
+            text=config.TOOLTIPS["export_merged_file_type"],
         )
         Tooltip(
             widget=self.export_merged_captures_button,
