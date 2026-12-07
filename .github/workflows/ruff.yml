@@ -6,8 +6,8 @@ permissions:
   contents: read
 
 jobs:
-  uv-example:
-    name: python
+  ruff:
+    name: ruff lint
     runs-on: ubuntu-latest
 
     steps:
