@@ -7,8 +7,14 @@ permissions:
 
 jobs:
   tests:
-    name: tests
+    name: tests (python ${{ matrix.python-version }})
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # Test on the oldest supported version (per requires-python) and the
+        # version pinned in .python-version
+        python-version: ["3.12", "3.14"]
 
     steps:
       - uses: actions/checkout@v7
@@ -20,12 +26,12 @@ jobs:
         uses: astral-sh/setup-uv@08807647e7069bb48b6ef5acd8ec9567f424441b # v8.1.0
 
       - name: Install the project
-        run: uv sync --locked --no-dev --group test
+        run: uv sync --locked --no-dev --group test --python ${{ matrix.python-version }}
 
       - name: Run unit tests
         run: |
-          uv run -m pytest -m "not integration"
+          uv run --python ${{ matrix.python-version }} -m pytest -m "not integration"
 
       - name: Run app startup smoke test under virtual display
         run: |
-          xvfb-run -a uv run -m pytest -m integration
+          xvfb-run -a uv run --python ${{ matrix.python-version }} -m pytest -m integration
